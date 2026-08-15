@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Baseline capability for the popover window. Perch needs no IPC: search and bookmarks are plain top-level navigations, and the ⌘L/⌘[/⌘] keys are handled by an injected script.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

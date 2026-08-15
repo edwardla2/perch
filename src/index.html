@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>perch</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <span class="wordmark">Perch</span>
+        <span class="engine" id="engine-label"></span>
+      </header>
+
+      <form class="search" id="search-form" autocomplete="off">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+        />
+      </form>
+
+      <section class="slots" id="slots">
+        <h2 class="section-label">Quick switch</h2>
+        <div class="slot-row" id="slot-row"></div>
+      </section>
+
+      <section class="bookmarks">
+        <h2 class="section-label">Bookmarks</h2>
+        <div class="grid" id="bookmark-grid"></div>
+      </section>
+
+      <footer class="legend">
+        <span><kbd>⌘L</kbd>launcher</span>
+        <span><kbd>⌘R</kbd>reload</span>
+        <span><kbd>⌘[</kbd>back</span>
+        <span><kbd>⌘]</kbd>forward</span>
+        <span><kbd>⌘1–9</kbd>switch</span>
+      </footer>
+    </main>
+
+    <script src="main.js" defer></script>
+  </body>
+</html>

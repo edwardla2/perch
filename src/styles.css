@@ -1,0 +1,293 @@
+/* Space Grotesk is bundled locally so the launcher paints correctly offline. */
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/SpaceGrotesk-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/SpaceGrotesk-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/SpaceGrotesk-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/SpaceGrotesk-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --bg: #0b1020;
+  --bg-raised: #111830;
+  --hairline: rgba(255, 255, 255, 0.07);
+  --hairline-strong: rgba(255, 255, 255, 0.15);
+  --ink: #e6eaf4;
+  --ink-dim: #8d96af;
+  --ink-faint: #565f78;
+  --accent: #7fa0d4;
+  --accent-ring: rgba(127, 160, 212, 0.16);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* popover chrome, not a document: no selection, no callouts, no rubber band */
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  overscroll-behavior: none;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* The window fills the screen work area, but the Swiss column should not stretch
+     with it — cap the measure and centre it. */
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 44px 28px 20px;
+}
+
+/* ---- masthead ---------------------------------------------------------- */
+
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wordmark {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.engine {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ---- search ------------------------------------------------------------ */
+
+.search {
+  padding: 22px 0 26px;
+}
+
+#search-input {
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 2px;
+  color: var(--ink);
+  caret-color: var(--accent);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+#search-input::placeholder {
+  color: var(--ink-faint);
+  letter-spacing: 0.02em;
+}
+
+#search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* ---- quick switch ------------------------------------------------------- */
+
+.slots {
+  padding-bottom: 28px;
+}
+
+.slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.slot {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 11px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font-family: inherit;
+  cursor: default;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.slot:hover {
+  background: var(--bg-raised);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+}
+
+.slot:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  color: var(--ink);
+}
+
+.slot-key {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.slot-name {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* ---- bookmarks --------------------------------------------------------- */
+
+.bookmarks {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.bookmark {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font-family: inherit;
+  text-align: left;
+  cursor: default;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.bookmark:hover {
+  background: var(--bg-raised);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+}
+
+.bookmark:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  color: var(--ink);
+}
+
+.bookmark .name {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.bookmark .host {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- legend ------------------------------------------------------------ */
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.legend kbd {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 10px;
+}
+
+/* thin, unobtrusive scrollbar for long bookmark lists */
+.bookmarks::-webkit-scrollbar {
+  width: 6px;
+}
+.bookmarks::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 3px;
+}
