@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{
     image::Image,
+    menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
@@ -313,13 +314,26 @@ pub fn run() {
                 });
             }
 
+            // Right-click menu, so there is a way to quit without a terminal.
+            let quit = MenuItem::with_id(app, "quit", "Quit Perch", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&quit])?;
+
             // Monochrome template image: macOS recolours it for light/dark menu bars.
             let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
             TrayIconBuilder::with_id(TRAY_ID)
                 .icon(icon)
                 .icon_as_template(true)
                 .tooltip("Perch")
+                .menu(&menu)
+                // Attaching a menu makes left click open it by default on macOS, which
+                // would swallow the toggle. This routes the menu to right click only and
+                // leaves left click firing `on_tray_icon_event` below, untouched.
                 .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| {
+                    if event.id.as_ref() == "quit" {
+                        app.exit(0);
+                    }
+                })
                 .on_tray_icon_event(|tray, event| {
                     // The click rect is no longer read: the popover fills the screen
                     // work area rather than being anchored under the icon.
