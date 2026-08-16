@@ -148,6 +148,13 @@ A few details that are less obvious:
   tray. Show requests within 250ms of an auto-hide (`REOPEN_GUARD`) are swallowed.
 - **Devtools.** In debug builds the popover will not auto-hide while devtools is open,
   otherwise it would vanish the moment you tried to inspect it.
+- **Staying out of the Dock.** `LSUIElement` is not one of the keys tauri-bundler
+  generates, and there is no `tauri.conf.json` setting for it — `bundle > macOS`
+  rejects unknown fields. The supported route is a partial `Info.plist` merged into
+  the generated one, which the bundler picks up automatically from beside
+  `tauri.conf.json`; `src-tauri/Info.plist` holds that one key. It applies to bundled
+  builds only, so `tauri dev` still shows a Dock icon — the runtime equivalent, if
+  that ever matters, is `set_activation_policy(ActivationPolicy::Accessory)`.
 - **No IPC.** Search and bookmarks are plain navigations, so the capability in
   `src-tauri/capabilities/default.json` grants nothing beyond `core:default` and the
   frontend never touches the Tauri API. Pages you browse cannot call into Rust.

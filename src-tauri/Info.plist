@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Merged into the bundle's generated Info.plist by tauri-bundler, which picks up
+	  an Info.plist sitting next to tauri.conf.json. Only the delta belongs here;
+	  the CFBundle* keys are generated from tauri.conf.json.
+
+	  LSUIElement marks Perch an accessory app: menu-bar only, no Dock icon and no
+	  app-switcher entry. Applies to bundled builds; `tauri dev` runs a bare
+	  executable with no Info.plist, so it still gets a Dock icon.
+	-->
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>
