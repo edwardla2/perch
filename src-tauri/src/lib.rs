@@ -28,6 +28,22 @@ const TRAY_ID: &str = "perch-tray";
 const WINDOW_WIDTH: f64 = 420.0;
 const WINDOW_HEIGHT: f64 = 560.0;
 
+/// User agent sent by the webview.
+///
+/// WKWebView's stock user agent stops after the `AppleWebKit/605.1.15 (KHTML, like
+/// Gecko)` token — it carries no `Version/` and no `Safari/`. Google, and plenty of
+/// other sites, read that as an unidentifiable old browser and serve a stripped-down
+/// legacy page. Spelling out the full Safari form is what makes them serve the
+/// current one.
+///
+/// The version deliberately tracks the Safari that ships with this machine's macOS
+/// (15.6 -> Safari 18.6), because WKWebView *is* that same WebKit: claiming a newer
+/// Safari would invite sites to send engine features this build cannot actually run.
+/// `10_15_7` and `Intel` are not mistakes — real Safari has frozen both for years and
+/// reports them even on Apple Silicon.
+const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) \
+AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
+
 /// Clicking the tray icon moves focus to the menu bar, so the popover has already
 /// hidden itself (via `Focused(false)`) by the time the tray click handler runs.
 /// A show request arriving this soon after that auto-hide is treated as the tail of
@@ -176,6 +192,81 @@ fn init_script(home: &str) -> String {
     )
 }
 
+/// Turn on HTML5 element fullscreen (the YouTube fullscreen button) on the macOS
+/// webview.
+///
+/// WKWebView ships with `WKPreferences.elementFullscreenEnabled` defaulting to NO, so
+/// `Element.requestFullscreen()` rejects and sites either hide the control or leave a
+/// button that does nothing. wry has a `fullscreen` cargo feature for this, but it
+/// flips a *private* KVC key (`fullScreenEnabled`) and neither tauri nor
+/// tauri-runtime-wry re-export the feature, so it cannot be switched on from here
+/// anyway. `elementFullscreenEnabled` is the public property (macOS 12.3+) and is
+/// reachable through the native handle.
+///
+/// `-[WKWebView configuration]` is documented as returning a *copy*, which looks like
+/// it should make this a no-op. It does not: `WKWebViewConfiguration` holds its
+/// `preferences` with a strong reference rather than copying them, so the copy hands
+/// back the very same `WKPreferences` object the live page is using, and WKPreferences
+/// pushes changes to the web process as they are set. Setting it after the webview
+/// exists is therefore equivalent to setting it before.
+#[cfg(target_os = "macos")]
+fn enable_element_fullscreen<R: Runtime>(window: &WebviewWindow<R>) {
+    let result = window.with_webview(|webview| unsafe {
+        let view: &objc2_web_kit::WKWebView = &*webview.inner().cast();
+        let preferences = view.configuration().preferences();
+        preferences.setElementFullscreenEnabled(true);
+
+        #[cfg(debug_assertions)]
+        eprintln!(
+            "perch: elementFullscreenEnabled = {}, customUserAgent = {:?}",
+            preferences.isElementFullscreenEnabled(),
+            view.customUserAgent().map(|ua| ua.to_string()),
+        );
+    });
+
+    if let Err(err) = result {
+        eprintln!("perch: could not enable element fullscreen ({err}). The YouTube fullscreen button will not work.");
+    }
+}
+
+/// Debug-only: print what the loaded page reports about the two webview tweaks.
+///
+/// `setCustomUserAgent` drives both the `User-Agent` request header and
+/// `navigator.userAgent`, so reading the latter back out of the loaded page is the
+/// end-to-end check that [`USER_AGENT`] actually took — including on remote origins,
+/// which is where it matters.
+///
+/// `document.fullscreenEnabled` is the mirror of the preference set by
+/// [`enable_element_fullscreen`]: WebKit reports it false while
+/// `elementFullscreenEnabled` is off, which is the state that makes sites hide or
+/// break their fullscreen button.
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn log_effective_user_agent<R: Runtime>(window: &WebviewWindow<R>, url: String) {
+    let _ = window.with_webview(move |webview| unsafe {
+        let view: &objc2_web_kit::WKWebView = &*webview.inner().cast();
+        let handler = block2::RcBlock::new(
+            move |value: *mut objc2::runtime::AnyObject,
+                  error: *mut objc2_foundation::NSError| {
+                if !error.is_null() {
+                    eprintln!("perch: UA probe failed on {url}: {:?}", &*error);
+                } else if value.is_null() {
+                    eprintln!("perch: UA probe returned nothing on {url}");
+                } else {
+                    let probe: &objc2_foundation::NSString = &*value.cast();
+                    eprintln!("perch: {url} -> {probe}");
+                }
+            },
+        );
+        view.evaluateJavaScript_completionHandler(
+            &objc2_foundation::NSString::from_str(
+                "JSON.stringify({ ua: navigator.userAgent, \
+                 fullscreenEnabled: document.fullscreenEnabled })",
+            ),
+            Some(&handler),
+        );
+    });
+}
+
 /// Grow the popover to fill the screen work area — everything below the menu bar
 /// and clear of the Dock.
 ///
@@ -256,6 +347,7 @@ pub fn run() {
                 WebviewUrl::App("index.html".into()),
             )
             .title("Perch")
+            .user_agent(USER_AGENT)
             .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
             .resizable(false)
             .decorations(false)
@@ -264,7 +356,19 @@ pub fn run() {
             .skip_taskbar(true)
             .shadow(true)
             .initialization_script(init_script(&home))
+            .on_page_load(|_window, _payload| {
+                #[cfg(all(target_os = "macos", debug_assertions))]
+                if matches!(_payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                    log_effective_user_agent(&_window, _payload.url().to_string());
+                }
+            })
             .build()?;
+
+            // HTML5 element fullscreen is off by default in WKWebView and there is no
+            // builder flag for it, so it has to be set on the native handle once the
+            // webview exists.
+            #[cfg(target_os = "macos")]
+            enable_element_fullscreen(&window);
 
             // Size to the work area now, at launch, while the window is still hidden
             // and long before any summon. `maximize()` defers the frame change onto
