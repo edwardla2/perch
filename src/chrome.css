@@ -28,6 +28,10 @@ button:disabled { opacity: .35; cursor: default; }
 .tab.unloaded .tab-title { color: var(--ink-faint); font-style: italic; }
 #confirm-unload .warning { flex: 1; min-width: 0; font-size: 11px; color: #efb88d; }
 #diagnostics { color: var(--ink-dim); font-variant-numeric: tabular-nums; font-size: 11px; }
+#usage-total { flex: 0 0 auto; padding: 0 8px; color: var(--ink); font-weight: 500; }
+#usage-sites { flex: 1 1 60%; min-width: 0; overflow-x: auto; white-space: pre; scrollbar-width: none; }
+#usage-sites::-webkit-scrollbar { display: none; }
+#timings { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-faint); }
 
 #pane-controls { display: flex; align-items: center; flex: 0 0 auto; gap: 2px; }
 #pane-controls .utility { min-width: 22px; padding: 0 5px; }

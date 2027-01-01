@@ -15,7 +15,7 @@
     <button id="split" class="utility" type="button" title="Toggle split view (⌘⇧D)" aria-pressed="false">Split</button>
     <button id="workspace" class="utility" type="button" title="Save a workspace for next launch" aria-pressed="false">Layout</button>
     <button id="memory" class="utility" type="button" title="Unload background tabs to free memory">Memory</button>
-    <button id="perf" class="utility" type="button" title="Native diagnostics" aria-pressed="false">Stats</button>
+    <button id="perf" class="utility" type="button" title="Time per site and native timings" aria-pressed="false">Stats</button>
     <button id="hide" class="icon" type="button" aria-label="Hide Perch" title="Hide Perch">–</button>
   </header>
   <form id="address-form" class="toolbar" autocomplete="off">
@@ -42,6 +42,13 @@
     <button class="utility" id="forget-workspace" type="button">Forget</button>
     <button class="utility" id="cancel-workspace" type="button">Back</button>
   </div>
-  <div id="diagnostics" class="toolbar" hidden role="status"></div>
+  <div id="diagnostics" class="toolbar" hidden role="group" aria-label="Time per site and native timings">
+    <button class="utility" id="usage-today" type="button" aria-pressed="true">Today</button>
+    <button class="utility" id="usage-week" type="button" aria-pressed="false">7 days</button>
+    <strong id="usage-total" title="Time with a site on screen in Perch"></strong>
+    <span id="usage-sites" tabindex="0" aria-label="Time per site"></span>
+    <button class="utility" id="usage-clear" type="button" title="Forget all recorded site times">Clear</button>
+    <span id="timings"></span>
+  </div>
 </body>
 </html>

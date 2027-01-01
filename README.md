@@ -49,7 +49,7 @@ Tab and address shortcuts use native menu accelerators, with a local-toolbar key
 
 ## Architecture and trust boundary
 
-The original single-webview model is replaced with Tauri's desktop multiwebview API (`unstable` feature). The native parent window hosts a fixed-height bundled toolbar and a content view for each tab. Resizing and monitor scaling update the webview bounds. The Rust tab registry tracks the active tab and titles; native URLs feed the local toolbar. No automatic browsing history is written by the tab manager. The explicit Layout > Save feature stores a local layout bookmark as described below.
+The original single-webview model is replaced with Tauri's desktop multiwebview API (`unstable` feature). The native parent window hosts a fixed-height bundled toolbar and a content view for each tab. Resizing and monitor scaling update the webview bounds. The Rust tab registry tracks the active tab and titles; native URLs feed the local toolbar. No page history is written by the tab manager; the one automatic record is the local per-site time described below. The explicit Layout > Save feature stores a local layout bookmark as described below.
 
 Only the local `chrome` webview has the generated `allow-browser-action` permission. The command also verifies its actual webview label and local URL. Remote capabilities are not declared. Content tabs receive no app command permissions, and the toolbar refuses remote navigation and popups. The toolbar uses textContent for page-provided titles, not HTML. The app accepts only HTTP(S) addresses in the address bar; non-web inputs become searches. Native browser operations are not exposed through page scripts. The existing Safari user agent and HTML5 fullscreen tweak remain on content views.
 
@@ -62,7 +62,8 @@ Tab switching touches only the old and new webview; unchanged geometry is cached
 This update builds on the previous performance version. All existing app permissions and the WebKit engine configuration remain unchanged.
 
 - **Memory** in the tab strip opens an explicit confirmation. Choosing Unload releases inactive content webviews while retaining their tab titles and current URLs in memory. Both visible panes stay live. Clicking an unloaded tab creates a fresh webview and reloads its URL. Unsaved inputs, page-local JavaScript state and back/forward history may be lost; this is never automatic. Cookies and normal shared website data remain subject to WebKit's existing behavior. Actual reclaimed memory depends on WebKit process reuse.
-- **Stats** shows the last native summon and tab-selection command durations, plus loaded content-tab count. These are native dispatch measurements, not end-to-end paint latency; the selection measurement can include webview recreation for an unloaded tab. No page contents or URLs are added to telemetry, and no measurement is sent to a server.
+- **Stats** lists how long each site has been on screen in Perch, for today or the last 7 days. Only visible panes count, and nothing counts while Perch is hidden. Two sites in split view each get the time, while the total counts it once. It keeps site names and daily totals for 30 days, on this Mac only, and **Clear** forgets them. It is Perch's own count: it does not read or change macOS Screen Time, and the two can differ.
+- Stats also shows the last native summon and tab-selection command durations, plus loaded content-tab count. These are native dispatch measurements, not end-to-end paint latency; the selection measurement can include webview recreation for an unloaded tab. No page contents or URLs are added to telemetry, and no measurement is sent to a server.
 - The visible toolbar backs off from 1.5-second refreshes to six seconds after three unchanged snapshots. Native events trigger immediate refresh and reset the backoff. Same-document URL changes without a native notification may take up to six seconds to appear in the address bar. Polling remains off when hidden.
 - Layout reads the window scale factor once rather than twice per pass. All prior performance changes remain.
 
@@ -80,7 +81,7 @@ This archive is the complete merged source tree, including previous updates and 
 
 ## Verification and limitations
 
-`npm test` covers URL handling, refresh scheduling and pane state. `cargo test` in `src-tauri` covers workspace files and what a tab may load. CI runs both on macOS, builds `Perch.app`, then launches and summons it with two pages that cannot load to check it stays up. Each run attaches the app it built (Apple Silicon and Intel, ad-hoc signed, not notarized). CI does not exercise the rest of the UI, so work through the checks below before a release. Tauri's multiwebview feature is unstable, so keep the versions in `Cargo.lock` pinned.
+`npm test` covers URL handling, refresh scheduling, pane state and per-site time. `cargo test` in `src-tauri` covers workspace files and what a tab may load. CI runs both on macOS, builds `Perch.app`, then launches and summons it with two pages that cannot load to check it stays up. Each run attaches the app it built (Apple Silicon and Intel, ad-hoc signed, not notarized). CI does not exercise the rest of the UI, so work through the checks below before a release. Tauri's multiwebview feature is unstable, so keep the versions in `Cargo.lock` pinned.
 
 Manual checks:
 
