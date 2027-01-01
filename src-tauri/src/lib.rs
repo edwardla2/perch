@@ -1,6 +1,7 @@
 //! Perch — a macOS menu-bar browser with one native window, a trusted local
 //! toolbar and independent top-level webviews for tabs. No iframes.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -560,6 +561,11 @@ fn create_tab_view(app: &AppHandle, label: &str, destination: Option<Url>) -> Re
         })
         .on_page_load(|view, payload| {
             let started = matches!(payload.event(), tauri::webview::PageLoadEvent::Started);
+            if started {
+                if let Ok(mut commits) = view.app_handle().state::<Commits>().0.lock() {
+                    commits.insert(view.label().to_string(), Instant::now());
+                }
+            }
             cache_url(view.app_handle(), view.label(), &payload.url(), started);
             notify_toolbar(view.app_handle());
             #[cfg(all(target_os = "macos", debug_assertions))]
@@ -627,6 +633,48 @@ fn restore_tab(app: &AppHandle, id: &str) -> Result<Webview, String> {
     }
 }
 
+/// How long a page must have been up before its web view is freed.
+///
+/// On macOS 26, WebKit asks Screen Time for its settings when a page commits and gets
+/// the answer on another thread. Freeing the view before the answer lands can abort
+/// the app (see https://bugs.webkit.org/show_bug.cgi?id=303024).
+const FREE_GRACE: Duration = Duration::from_secs(3);
+
+/// When each live content view last committed a page, by label.
+#[derive(Default)]
+struct Commits(Mutex<HashMap<String, Instant>>);
+
+/// Time left before a view that committed `age` ago may be freed.
+fn free_delay(age: Option<Duration>) -> Option<Duration> {
+    FREE_GRACE.checked_sub(age?).filter(|left| !left.is_zero())
+}
+
+/// Hide a content view now and free it once its last page is past [`FREE_GRACE`].
+/// Callers detach it from the tab registry, so nothing can show it again: reopening
+/// a tab always makes a new view under a new label.
+fn retire_view(app: &AppHandle, view: &Webview) -> Result<(), String> {
+    let label = view.label().to_string();
+    let age = app.state::<Commits>().0.lock().map_err(err)?.get(&label).map(Instant::elapsed);
+    let Some(wait) = free_delay(age) else {
+        view.close().map_err(err)?;
+        app.state::<Commits>().0.lock().map_err(err)?.remove(&label);
+        return Ok(());
+    };
+    view.hide().map_err(err)?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            // Checks the age again, in case a redirect committed in the meantime.
+            if let Some(view) = handle.get_webview(&label) {
+                if let Err(e) = retire_view(&handle, &view) { eprintln!("perch: free {label}: {e}"); }
+            }
+        });
+    });
+    Ok(())
+}
+
 // Explicit opt-in only. Keep URLs/titles, not page session state or history.
 // Unique webview labels on restore prevent late callbacks from stale views.
 fn unload_background(app: &AppHandle) -> Result<(), String> {
@@ -643,7 +691,7 @@ fn unload_background(app: &AppHandle) -> Result<(), String> {
         if !is_web(&url) && !same_origin(&url, &home_url(app)) { continue; }
         cache_url(app, view.label(), &url, false);
         // Do not detach registry state until the close request succeeds.
-        view.close().map_err(err)?;
+        retire_view(app, &view)?;
         let state = app.state::<Mutex<Tabs>>();
         if let Some(tab) = state.lock().map_err(err)?.items.iter_mut().find(|t| t.id == id) {
             tab.view_label = None;
@@ -668,7 +716,7 @@ fn close_tab(app: &AppHandle, id: &str) -> Result<(), String> {
         } else if count == 1 { add_tab(app, None)?; }
         else if let Some(other) = candidate { select_tab(app, &other)?; }
     }
-    if let Some(view) = tab_view(app, id) { view.close().map_err(err)?; }
+    if let Some(view) = tab_view(app, id) { retire_view(app, &view)?; }
     app.state::<Mutex<Tabs>>().lock().map_err(err)?.items.retain(|t| t.id != id);
     Ok(())
 }
@@ -829,6 +877,13 @@ mod workspace_tests {
             assert!(!may_load(&Url::parse(no).unwrap(), &home), "{no}");
         }
     }
+    #[test] fn views_are_freed_only_after_their_page_settles() {
+        assert_eq!(free_delay(None), None);
+        assert_eq!(free_delay(Some(Duration::ZERO)), Some(FREE_GRACE));
+        assert_eq!(free_delay(Some(Duration::from_secs(1))), Some(FREE_GRACE - Duration::from_secs(1)));
+        assert_eq!(free_delay(Some(FREE_GRACE)), None);
+        assert_eq!(free_delay(Some(FREE_GRACE * 2)), None);
+    }
     #[test] fn both_panes_visible_and_focus_is_explicit() {
         let mut tabs = Tabs::default(); tabs.active = Some("left".into()); tabs.right = Some("right".into());
         assert!(tabs.visible("left") && tabs.visible("right")); assert!(!tabs.visible("background"));
@@ -939,6 +994,7 @@ pub fn run() {
         .manage(Popover::default())
         .manage(Mutex::new(Tabs::default()))
         .manage(WorkspaceFlag::default())
+        .manage(Commits::default())
         .invoke_handler(tauri::generate_handler![browser_action])
         .on_menu_event(|app, event| {
             let action = match event.id.as_ref() {
