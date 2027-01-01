@@ -1,5 +1,6 @@
 import { resolveInput } from "./navigation.js";
 import { createRefreshController } from "./refresh.js";
+import { createUsage, formatDuration, visibleSites } from "./usage.js";
 import { paneForTab, hasUnloadableTabs, stateChanged, clampRatio } from "./layout.js";
 const invoke = window.__TAURI__?.core?.invoke;
 const tabs = document.querySelector("#tabs");
@@ -11,6 +12,11 @@ const perf = document.querySelector("#perf");
 const addressForm = document.querySelector("#address-form");
 const confirmation = document.querySelector("#confirm-unload");
 const diagnostics = document.querySelector("#diagnostics");
+const timings = document.querySelector("#timings");
+const usageTotal = document.querySelector("#usage-total");
+const usageSites = document.querySelector("#usage-sites");
+const usageToday = document.querySelector("#usage-today");
+const usageWeek = document.querySelector("#usage-week");
 const splitButton = document.querySelector("#split");
 const workspaceButton = document.querySelector("#workspace");
 const workspacePanel = document.querySelector("#workspace-panel");
@@ -20,6 +26,8 @@ const leftButton = document.querySelector("#pane-left");
 const rightButton = document.querySelector("#pane-right");
 const ratioControl = document.querySelector("#split-ratio");
 const forgetButton = document.querySelector("#forget-workspace");
+const usage = createUsage({ storage: globalThis.localStorage });
+let usageDays = 1;
 let ratioDragging = false;
 let panel = "address";
 function showPanel(next) {
@@ -35,7 +43,15 @@ function displayMs(value) { return Number.isFinite(value) ? `${value.toFixed(2)}
 function renderDiagnostics(state) {
   const live = state.tabs.filter(tab => !tab.unloaded).length;
   const text = `Native dispatch only: summon ${displayMs(state.timings?.summon_ms)} · select ${displayMs(state.timings?.switch_ms)} · loaded ${live}/${state.tabs.length} (excludes toolbar)`;
-  if (diagnostics.textContent !== text) diagnostics.textContent = text;
+  if (timings.textContent !== text) { timings.textContent = text; timings.title = text; }
+  renderUsage();
+}
+function renderUsage() {
+  const { total, sites } = usage.summary(usageDays);
+  usageToday.setAttribute("aria-pressed", String(usageDays === 1));
+  usageWeek.setAttribute("aria-pressed", String(usageDays === 7));
+  usageTotal.textContent = formatDuration(total);
+  usageSites.textContent = sites.map(([site, ms]) => `${site} ${formatDuration(ms)}`).join("  ·  ") || "No sites yet";
 }
 
 let current = null;
@@ -138,6 +154,8 @@ async function runAction(action, value) {
     render(state);
     // A newer native show/hide notification beats an in-flight snapshot.
     if (revision === visibilityRevision) setVisible(state.visible);
+    usage.track(onScreen() ? visibleSites(state) : []);
+    if (panel === "stats") renderUsage();
     if (action !== "state") status.textContent = "";
     if (action === "save-workspace") workspaceNote.textContent = "Saved for next launch. Queries and fragments omitted; page state not saved.";
     if (action === "forget-workspace") workspaceNote.textContent = "Saved layout forgotten. Open tabs remain unchanged.";
@@ -156,10 +174,12 @@ const refresh = createRefreshController({
   canRefresh: () => !document.hidden && !busy && queued === 0,
   idleInterval: 6000,
 });
+function onScreen() { return nativeVisible && !document.hidden; }
 function setVisible(visible) {
   nativeVisible = Boolean(visible);
+  if (!onScreen()) usage.track([]);
   if (!nativeVisible && (panel === "confirm" || panel === "workspace")) showPanel("address");
-  refresh.setVisible(nativeVisible && !document.hidden);
+  refresh.setVisible(onScreen());
 }
 window.perchSetVisible = visible => { visibilityRevision++; setVisible(visible); };
 window.perchRefresh = () => refresh.request();
@@ -185,6 +205,9 @@ perf.addEventListener("click", () => {
   if (panel === "stats" && current) renderDiagnostics(current);
   refresh.request();
 });
+usageToday.addEventListener("click", () => { usageDays = 1; renderUsage(); });
+usageWeek.addEventListener("click", () => { usageDays = 7; renderUsage(); });
+document.querySelector("#usage-clear").addEventListener("click", () => { usage.clear(); renderUsage(); });
 address.addEventListener("input", () => { editing = true; });
 address.addEventListener("blur", () => { editing = false; });
 address.addEventListener("keydown", event => {
