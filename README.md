@@ -80,7 +80,7 @@ This archive is the complete merged source tree, including previous updates and 
 
 ## Verification and limitations
 
-Run `npm test` for URL handling, refresh scheduling and pane state helpers (34 tests). Four additional Rust unit tests are included but have not been run in this environment. Native compilation and runtime testing require macOS with the existing Tauri/Rust prerequisites. Tauri's multiwebview feature is unstable; verify the locked version on your machine before releasing.
+`npm test` covers URL handling, refresh scheduling and pane state. `cargo test` in `src-tauri` covers workspace files and what a tab may load. CI runs both on macOS, builds `Perch.app`, then launches and summons it with two pages that cannot load to check it stays up. Each run attaches the app it built (Apple Silicon, ad-hoc signed, not notarized). CI does not exercise the rest of the UI, so work through the checks below before a release. Tauri's multiwebview feature is unstable, so keep the versions in `Cargo.lock` pinned.
 
 Manual checks:
 

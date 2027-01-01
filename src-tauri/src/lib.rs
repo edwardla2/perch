@@ -302,6 +302,36 @@ fn is_web(url: &Url) -> bool {
         && url.username().is_empty() && url.password().is_none()
 }
 
+/// What a content tab may load. WebKit consults this for iframes as well as the page
+/// itself, without saying which, so the inert schemes that ordinary sites use for
+/// embedded frames have to be let through. Tabs have no command permissions whatever
+/// they show.
+fn may_load(url: &Url, home: &Url) -> bool {
+    if same_origin(url, home) { return matches!(url.path(), "" | "/" | "/index.html"); }
+    match url.scheme() {
+        "about" => matches!(url.path(), "blank" | "srcdoc"),
+        "blob" => Url::parse(url.path()).is_ok_and(|inner| is_web(&inner)),
+        _ => is_web(url),
+    }
+}
+
+/// Current URL of a content view, or `None` if it has never managed to load one.
+///
+/// wry unwraps `-[WKWebView URL]`, which is nil after a tab's first load fails
+/// (offline, refused, no such host), so `Webview::url` would take the app down.
+fn current_url(view: &Webview) -> Option<Url> {
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        view.with_webview(move |webview| unsafe {
+            let view: &objc2_web_kit::WKWebView = &*webview.inner().cast();
+            let _ = tx.send(view.URL().is_some());
+        }).ok()?;
+        if !rx.recv().ok()? { return None; }
+    }
+    view.url().ok()
+}
+
 fn geometry(window: &Window) -> Result<(f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(err)?;
     let size = window.inner_size().map_err(err)?.to_logical::<f64>(scale);
@@ -361,7 +391,7 @@ fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     };
     for id in [left.as_ref(), right.as_ref()].into_iter().flatten() {
         if let Some(view) = tab_view(app, id) {
-            if let Ok(url) = view.url() { cache_url(app, view.label(), &url, false); }
+            if let Some(url) = current_url(&view) { cache_url(app, view.label(), &url, false); }
         }
     }
     let tabs = app.state::<Mutex<Tabs>>().lock().map_err(err)?.items.clone();
@@ -519,12 +549,7 @@ fn create_tab_view(app: &AppHandle, label: &str, destination: Option<Url>) -> Re
     let builder = WebviewBuilder::new(id.clone(), url)
         .user_agent(USER_AGENT)
         .initialization_script(init_script(home.as_str()))
-        // Only ordinary web pages and the bundled launcher may occupy a content tab.
-        .on_navigation(move |url| {
-            if same_origin(url, &home_for_nav) {
-                matches!(url.path(), "" | "/" | "/index.html")
-            } else { is_web(url) }
-        })
+        .on_navigation(move |url| may_load(url, &home_for_nav))
         .on_document_title_changed(|view, title| {
             let state = view.app_handle().state::<Mutex<Tabs>>();
             if let Ok(mut state) = state.lock() {
@@ -628,10 +653,12 @@ fn unload_background(app: &AppHandle) -> Result<(), String> {
     };
     for id in candidates {
         let Some(view) = tab_view(app, &id) else { continue; };
-        // Skip pages whose current URL cannot be reliably restored.
-        let Ok(url) = view.url() else { continue; };
-        if !is_web(&url) && !same_origin(&url, &home_url(app)) { continue; }
-        cache_url(app, view.label(), &url, false);
+        // A page that never loaded keeps the address it was opened with.
+        if let Some(url) = current_url(&view) {
+            // Skip pages whose current URL cannot be reliably restored.
+            if !is_web(&url) && !same_origin(&url, &home_url(app)) { continue; }
+            cache_url(app, view.label(), &url, false);
+        }
         // Do not detach registry state until the close request succeeds.
         view.close().map_err(err)?;
         let state = app.state::<Mutex<Tabs>>();
@@ -721,7 +748,7 @@ fn save_workspace(app: &AppHandle) -> Result<(), String> {
     let ids = app.state::<Mutex<Tabs>>().lock().map_err(err)?.items.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
     for id in ids {
         if let Some(view) = tab_view(app, &id) {
-            if let Ok(url) = view.url() { cache_url(app, view.label(), &url, false); }
+            if let Some(url) = current_url(&view) { cache_url(app, view.label(), &url, false); }
         }
     }
     let saved = {
@@ -807,6 +834,17 @@ mod workspace_tests {
         assert_eq!(saved_url("https://example.com/path?secret=1#hash", &home), "https://example.com/path");
         assert_eq!(saved_url("https://user:password@example.com", &home), "");
         assert_eq!(saved_url("file:///etc/passwd", &home), "");
+    }
+    #[test] fn content_tabs_load_web_pages_and_embedded_frames_only() {
+        let home = Url::parse("tauri://localhost/index.html").unwrap();
+        for ok in ["https://example.com/", "http://localhost:3000/", "tauri://localhost/index.html",
+            "about:blank", "about:srcdoc", "blob:https://example.com/1234"] {
+            assert!(may_load(&Url::parse(ok).unwrap(), &home), "{ok}");
+        }
+        for no in ["tauri://localhost/chrome.html", "file:///etc/passwd", "javascript:alert(1)",
+            "data:text/html,hi", "about:config", "blob:null/1234", "blob:tauri://localhost/1234", "https://a:b@example.com/"] {
+            assert!(!may_load(&Url::parse(no).unwrap(), &home), "{no}");
+        }
     }
     #[test] fn both_panes_visible_and_focus_is_explicit() {
         let mut tabs = Tabs::default(); tabs.active = Some("left".into()); tabs.right = Some("right".into());
