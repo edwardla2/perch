@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perch toolbar</title>
+  <link rel="stylesheet" href="chrome.css">
+  <script type="module" src="chrome.js"></script>
+</head>
+<body>
+  <header class="tabbar">
+    <span class="brand" aria-hidden="true">P</span>
+    <nav id="tabs" aria-label="Open tabs"></nav>
+    <button id="new" class="icon" type="button" aria-label="New tab" title="New tab (⌘T)">+</button>
+    <button id="split" class="utility" type="button" title="Toggle split view (⌘⇧D)" aria-pressed="false">Split</button>
+    <button id="workspace" class="utility" type="button" title="Save a workspace for next launch" aria-pressed="false">Layout</button>
+    <button id="memory" class="utility" type="button" title="Unload background tabs to free memory">Memory</button>
+    <button id="perf" class="utility" type="button" title="Native diagnostics" aria-pressed="false">Stats</button>
+    <button id="hide" class="icon" type="button" aria-label="Hide Perch" title="Hide Perch">–</button>
+  </header>
+  <form id="address-form" class="toolbar" autocomplete="off">
+    <button class="icon" type="button" data-action="back" title="Back" aria-label="Back">‹</button>
+    <button class="icon" type="button" data-action="forward" title="Forward" aria-label="Forward">›</button>
+    <button class="icon" type="button" data-action="reload" title="Reload" aria-label="Reload">↻</button>
+    <button class="icon" type="button" data-action="home" title="Launcher" aria-label="Launcher">⌂</button>
+    <div id="pane-controls" hidden role="group" aria-label="Address bar target and split width">
+      <button type="button" id="pane-left" class="utility" aria-pressed="true" title="Target left pane">L</button>
+      <button type="button" id="pane-right" class="utility" aria-pressed="false" title="Target right pane">R</button>
+      <input type="range" id="split-ratio" min="25" max="75" step="1" value="50" aria-label="Left pane width percentage" title="Drag to resize the panes; applies on release">
+    </div>
+    <input id="address" type="text" aria-label="Address or search" placeholder="Search or enter a URL" spellcheck="false" autocapitalize="off" autocorrect="off">
+    <span id="status" role="status" aria-live="polite"></span>
+  </form>
+  <div id="confirm-unload" class="toolbar" hidden role="group" aria-label="Confirm unloading background tabs">
+    <span class="warning">Keeps both visible panes. Reloads background tabs later; unsaved work and page history may be lost.</span>
+    <button class="utility" id="confirm-memory" type="button">Unload</button>
+    <button class="utility" id="cancel-memory" type="button">Cancel</button>
+  </div>
+  <div id="workspace-panel" class="toolbar" hidden role="group" aria-label="Workspace layout">
+    <span id="workspace-note" class="warning">Save tabs and split for next launch. Addresses omit query and fragment; page state is not saved.</span>
+    <button class="utility" id="save-workspace" type="button">Save</button>
+    <button class="utility" id="forget-workspace" type="button">Forget</button>
+    <button class="utility" id="cancel-workspace" type="button">Back</button>
+  </div>
+  <div id="diagnostics" class="toolbar" hidden role="status"></div>
+</body>
+</html>

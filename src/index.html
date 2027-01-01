@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>perch</title>
+    <title>New tab</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
 
@@ -18,7 +18,8 @@
         <input
           id="search-input"
           type="text"
-          placeholder="Search"
+          placeholder="Search or enter a URL"
+          aria-label="Search or enter a URL"
           spellcheck="false"
           autocomplete="off"
           autocapitalize="off"
@@ -37,14 +38,14 @@
       </section>
 
       <footer class="legend">
-        <span><kbd>⌘L</kbd>launcher</span>
+        <span><kbd>⌘L</kbd>address</span>
         <span><kbd>⌘R</kbd>reload</span>
         <span><kbd>⌘[</kbd>back</span>
         <span><kbd>⌘]</kbd>forward</span>
-        <span><kbd>⌘1–9</kbd>switch</span>
+        <span><kbd>⌘1–9</kbd>bookmarks</span>
       </footer>
     </main>
 
-    <script src="main.js" defer></script>
+    <script type="module" src="main.js"></script>
   </body>
 </html>

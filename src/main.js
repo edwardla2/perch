@@ -1,17 +1,12 @@
 // Perch launcher.
+import { SEARCH, resolveInput } from "./navigation.js";
 //
 // Everything here is plain top-level navigation: setting location.href turns this
-// same webview into a browser. That is deliberate — loading Google (or most sites)
+// current tab into a browser. That is deliberate — loading Google (or most sites)
 // in an <iframe> renders blank because of X-Frame-Options, and top-level navigation
 // is not subject to it. No Tauri IPC is involved.
 
 // --- configuration ---------------------------------------------------------
-
-/** Search engine. Swap the query URL to change engines (see README). */
-const SEARCH = {
-  name: "Google",
-  url: "https://www.google.com/search?q=",
-};
 
 /** Bookmarks shown under the search field. Edit freely. */
 const BOOKMARKS = [
@@ -42,7 +37,7 @@ function hostOf(url) {
 }
 
 function navigate(url) {
-  // Top-level navigation: this window becomes the page. ⌘L returns here.
+  // Top-level navigation within the current tab. The toolbar home button returns here.
   window.location.href = url;
 }
 
@@ -103,7 +98,7 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   const query = input.value.trim();
   if (!query) return;
-  navigate(SEARCH.url + encodeURIComponent(query));
+  navigate(resolveInput(query));
 });
 
 // --- focus -----------------------------------------------------------------
@@ -115,10 +110,7 @@ function focusSearch() {
 
 focusSearch();
 window.addEventListener("pageshow", focusSearch);
-
-// Fired by the injected init script when ⌘L is pressed and we are already on the
-// launcher — reset the field instead of reloading the page.
-window.addEventListener("perch:home", () => {
-  input.value = "";
-  focusSearch();
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { input.value = ""; }
 });
+
