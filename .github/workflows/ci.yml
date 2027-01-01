@@ -1,12 +1,19 @@
-name: crash check
+name: frame check
 on: push
 jobs:
   t:
     runs-on: macos-15-intel
+    strategy: {fail-fast: false, matrix: {src: [2f023ea, v2-tabs-split-workspaces]}}
     steps:
       - uses: actions/checkout@v4
-      - run: cd src-tauri && cargo build --locked --features tauri/custom-protocol
+        with: {ref: "${{ matrix.src == '2f023ea' && 'tmp-orig' || 'v2-tabs-split-workspaces' }}", path: app}
+      - uses: actions/checkout@v4
+        with: {path: me}
+      - run: cd app/src-tauri && cargo build --locked --features tauri/custom-protocol
       - run: |
-          mkdir -p P.app/Contents/MacOS && cp src-tauri/target/debug/perch P.app/Contents/MacOS/
-          (sleep 9; osascript -e 'tell application "System Events" to get {name, size, position} of windows of (first process whose name is "perch")'; echo "windows probe done") &
-          RUST_BACKTRACE=1 scripts/smoke-macos.sh P.app
+          d="$HOME/Library/Application Support/now.kova.perch"; mkdir -p "$d"
+          echo '{"version":1,"urls":["http://127.0.0.1:8123/"],"left":0,"right":null,"ratio":50}' > "$d/workspace-v1.json"
+          python3 me/probe/server.py > hits.txt & sleep 2
+          app/src-tauri/target/debug/perch > log.txt 2>&1 & sleep 6
+          osascript -e 'tell application "System Events" to keystroke "b" using {command down, shift down}'; sleep 8
+          echo "== HITS"; cat hits.txt; echo "== END"; kill %1 %2
