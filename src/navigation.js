@@ -9,7 +9,7 @@ export function resolveInput(raw, search = SEARCH) {
   const hostLike = /^(?:localhost|(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+|\[[0-9a-f:]+\])(?::\d+)?(?:[/?#].*)?$/iu.test(text);
   if (!/\s/.test(text) && (explicit || hostLike)) {
     try {
-      const url = new URL(explicit ? text : `${/^(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#]|$)/i.test(text) ? "http" : "https"}://${text}`);
+      const url = new URL(explicit ? text : `${/^localhost(?::|\/|$)/i.test(text) ? "http" : "https"}://${text}`);
       if (["http:", "https:"].includes(url.protocol) && url.hostname && !url.username && !url.password) return url.href;
     } catch { /* malformed address is handled as a search */ }
   }

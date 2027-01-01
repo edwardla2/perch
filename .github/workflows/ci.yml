@@ -3,15 +3,10 @@ on: push
 jobs:
   t:
     runs-on: macos-15-intel
-    strategy: {fail-fast: false, matrix: {fix: [with, without]}}
     steps:
       - uses: actions/checkout@v4
-      - if: matrix.fix == 'without'
-        run: |
-          perl -0pi -e 's/(fn current_url\(view: &Webview\) -> Option<Url> \{\n)    #\[cfg\(target_os = "macos"\)\]/$1    #[cfg(any())]/' src-tauri/src/lib.rs
-          git diff --stat; git diff | grep '^[+-]'
       - run: cd src-tauri && cargo build --locked --features tauri/custom-protocol
       - run: |
           mkdir -p P.app/Contents/MacOS && cp src-tauri/target/debug/perch P.app/Contents/MacOS/
           (sleep 9; osascript -e 'tell application "System Events" to get {name, size, position} of windows of (first process whose name is "perch")'; echo "windows probe done") &
-          scripts/smoke-macos.sh P.app
+          RUST_BACKTRACE=1 scripts/smoke-macos.sh P.app
