@@ -9,11 +9,6 @@ jobs:
         with: {ref: "${{ matrix.src == '2f023ea' && 'tmp-orig' || 'v2-tabs-split-workspaces' }}", path: app}
       - uses: actions/checkout@v4
         with: {path: me}
-      - run: cd app/src-tauri && cargo build --locked --features tauri/custom-protocol
-      - run: |
-          d="$HOME/Library/Application Support/now.kova.perch"; mkdir -p "$d"
-          echo '{"version":1,"urls":["http://127.0.0.1:8123/"],"left":0,"right":null,"ratio":50}' > "$d/workspace-v1.json"
-          python3 me/probe/server.py > hits.txt & sleep 2
-          app/src-tauri/target/debug/perch > log.txt 2>&1 & sleep 6
-          osascript -e 'tell application "System Events" to keystroke "b" using {command down, shift down}'; sleep 8
-          echo "== HITS"; cat hits.txt; echo "== END"; kill %1 %2
+      - run: cd app && npm ci && npm run tauri build -- --debug --bundles app
+        env: {APPLE_SIGNING_IDENTITY: "-"}
+      - run: bash me/probe/run.sh app/src-tauri/target/debug/bundle/macos/Perch.app
