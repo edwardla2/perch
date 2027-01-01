@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Build Perch.app
+        env:
+          APPLE_SIGNING_IDENTITY: "-" # ad-hoc; not notarized
+        run: npm run tauri build -- --bundles app
+      - name: Launch smoke test
+        run: scripts/smoke-macos.sh src-tauri/target/release/bundle/macos/Perch.app
+      - name: Zip app
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Perch.app Perch.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Perch-macos-arm64
+          path: Perch.app.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/
+          if-no-files-found: ignore
