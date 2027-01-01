@@ -14,14 +14,15 @@ concurrency:
 
 jobs:
   macos:
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-15-intel # the arm64 pool is often out of capacity
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
       - run: npm test
       - name: Rust tests
@@ -30,14 +31,14 @@ jobs:
       - name: Build Perch.app
         env:
           APPLE_SIGNING_IDENTITY: "-" # ad-hoc; not notarized
-        run: npm run tauri build -- --bundles app
+        run: npm run tauri build -- --bundles app --target universal-apple-darwin
       - name: Launch smoke test
-        run: scripts/smoke-macos.sh src-tauri/target/release/bundle/macos/Perch.app
+        run: scripts/smoke-macos.sh src-tauri/target/universal-apple-darwin/release/bundle/macos/Perch.app
       - name: Zip app
-        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Perch.app Perch.app.zip
+        run: ditto -c -k --keepParent src-tauri/target/universal-apple-darwin/release/bundle/macos/Perch.app Perch.app.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Perch-macos-arm64
+          name: Perch-macos-universal
           path: Perch.app.zip
       - uses: actions/upload-artifact@v4
         if: always()

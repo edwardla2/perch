@@ -402,6 +402,8 @@ fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 fn cache_url(app: &AppHandle, label: &str, url: &Url, started: bool) {
+    // Shown in place of a page that failed to load; keep the address being opened.
+    if url.scheme() == "about" { return; }
     let home = home_url(app);
     let state = app.state::<Mutex<Tabs>>();
     if let Ok(mut state) = state.lock() {

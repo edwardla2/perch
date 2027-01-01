@@ -80,7 +80,7 @@ This archive is the complete merged source tree, including previous updates and 
 
 ## Verification and limitations
 
-`npm test` covers URL handling, refresh scheduling and pane state. `cargo test` in `src-tauri` covers workspace files and what a tab may load. CI runs both on macOS, builds `Perch.app`, then launches and summons it with two pages that cannot load to check it stays up. Each run attaches the app it built (Apple Silicon, ad-hoc signed, not notarized). CI does not exercise the rest of the UI, so work through the checks below before a release. Tauri's multiwebview feature is unstable, so keep the versions in `Cargo.lock` pinned.
+`npm test` covers URL handling, refresh scheduling and pane state. `cargo test` in `src-tauri` covers workspace files and what a tab may load. CI runs both on macOS, builds `Perch.app`, then launches and summons it with two pages that cannot load to check it stays up. Each run attaches the app it built (Apple Silicon and Intel, ad-hoc signed, not notarized). CI does not exercise the rest of the UI, so work through the checks below before a release. Tauri's multiwebview feature is unstable, so keep the versions in `Cargo.lock` pinned.
 
 Manual checks:
 
