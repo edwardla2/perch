@@ -315,23 +315,6 @@ fn may_load(url: &Url, home: &Url) -> bool {
     }
 }
 
-/// Current URL of a content view, or `None` if it has never managed to load one.
-///
-/// wry unwraps `-[WKWebView URL]`, which is nil after a tab's first load fails
-/// (offline, refused, no such host), so `Webview::url` would take the app down.
-fn current_url(view: &Webview) -> Option<Url> {
-    #[cfg(target_os = "macos")]
-    {
-        let (tx, rx) = std::sync::mpsc::channel();
-        view.with_webview(move |webview| unsafe {
-            let view: &objc2_web_kit::WKWebView = &*webview.inner().cast();
-            let _ = tx.send(view.URL().is_some());
-        }).ok()?;
-        if !rx.recv().ok()? { return None; }
-    }
-    view.url().ok()
-}
-
 fn geometry(window: &Window) -> Result<(f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(err)?;
     let size = window.inner_size().map_err(err)?.to_logical::<f64>(scale);
@@ -391,7 +374,7 @@ fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     };
     for id in [left.as_ref(), right.as_ref()].into_iter().flatten() {
         if let Some(view) = tab_view(app, id) {
-            if let Some(url) = current_url(&view) { cache_url(app, view.label(), &url, false); }
+            if let Ok(url) = view.url() { cache_url(app, view.label(), &url, false); }
         }
     }
     let tabs = app.state::<Mutex<Tabs>>().lock().map_err(err)?.items.clone();
@@ -402,7 +385,7 @@ fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 fn cache_url(app: &AppHandle, label: &str, url: &Url, started: bool) {
-    // Shown in place of a page that failed to load; keep the address being opened.
+    // WebKit reports about:blank for a tab whose first load failed; keep the address being opened.
     if url.scheme() == "about" { return; }
     let home = home_url(app);
     let state = app.state::<Mutex<Tabs>>();
@@ -655,12 +638,10 @@ fn unload_background(app: &AppHandle) -> Result<(), String> {
     };
     for id in candidates {
         let Some(view) = tab_view(app, &id) else { continue; };
-        // A page that never loaded keeps the address it was opened with.
-        if let Some(url) = current_url(&view) {
-            // Skip pages whose current URL cannot be reliably restored.
-            if !is_web(&url) && !same_origin(&url, &home_url(app)) { continue; }
-            cache_url(app, view.label(), &url, false);
-        }
+        // Skip pages whose current URL cannot be reliably restored.
+        let Ok(url) = view.url() else { continue; };
+        if !is_web(&url) && !same_origin(&url, &home_url(app)) { continue; }
+        cache_url(app, view.label(), &url, false);
         // Do not detach registry state until the close request succeeds.
         view.close().map_err(err)?;
         let state = app.state::<Mutex<Tabs>>();
@@ -750,7 +731,7 @@ fn save_workspace(app: &AppHandle) -> Result<(), String> {
     let ids = app.state::<Mutex<Tabs>>().lock().map_err(err)?.items.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
     for id in ids {
         if let Some(view) = tab_view(app, &id) {
-            if let Some(url) = current_url(&view) { cache_url(app, view.label(), &url, false); }
+            if let Ok(url) = view.url() { cache_url(app, view.label(), &url, false); }
         }
     }
     let saved = {
